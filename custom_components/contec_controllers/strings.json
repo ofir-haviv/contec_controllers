@@ -21,10 +21,10 @@
   "options": {
     "step": {
       "init": {
-        "title": "Relay types",
-        "description": "Select every relay wired to a light fixture. All other listed relays become switches. Each label shows the controller unit and channel. Changing the type changes the entity ID, so update any automations, scenes, and dashboards that reference it.",
+        "title": "Migrate relays to switches",
+        "description": "Every relay has a switch entity. The selected channels also keep their light entities. Each label shows the controller unit and channel. Update your automations, scenes, and dashboards to use the switch before clearing a channel.",
         "data": {
-          "light_channels": "Light relays"
+          "light_channels": "Keep light entities for"
         }
       }
     },

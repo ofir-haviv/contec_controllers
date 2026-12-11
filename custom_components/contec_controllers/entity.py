@@ -14,16 +14,11 @@ def channel_id(activation: ContecActivation) -> str:
     return f"{activation.ControllerUnit.UnitId}-{activation.StartActivationNumber}"
 
 
-def default_relay_type(entry: ConfigEntry) -> str:
-    """Keep the original light default for entries created before relay options."""
-    return entry.data.get(CONF_DEFAULT_RELAY_TYPE, Platform.LIGHT)
-
-
-def relay_type(entry: ConfigEntry, activation: ContecActivation) -> str:
-    """Return the configured domain for this output."""
-    return entry.options.get(CONF_RELAY_TYPES, {}).get(
-        channel_id(activation), default_relay_type(entry)
-    )
+def keep_light_entity(entry: ConfigEntry, activation: ContecActivation) -> bool:
+    """Use the saved relay types to decide which light entities to keep."""
+    default_type = entry.data.get(CONF_DEFAULT_RELAY_TYPE, Platform.LIGHT)
+    relay_types = entry.options.get(CONF_RELAY_TYPES, {})
+    return relay_types.get(channel_id(activation), default_type) == Platform.LIGHT
 
 
 class ContecEntity(Entity):

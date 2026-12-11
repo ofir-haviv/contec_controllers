@@ -1,26 +1,25 @@
-"""Contec relay outputs configured as on/off lights."""
+"""On/off light entities retained during the switch migration."""
 
 from ContecControllers.ContecOnOffActivation import ContecOnOffActivation
 from homeassistant.components.light import ColorMode, LightEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
-from .entity import channel_id, relay_type
+from .entity import channel_id, keep_light_entity
 from .relay import ContecRelayEntity
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    """Add the relays assigned to the light domain."""
+    """Keep the light entities selected for the transition."""
     controller_manager = hass.data[DOMAIN][entry.entry_id]
     async_add_entities(
         ContecLight(entry, activation)
         for activation in controller_manager.OnOffActivations
-        if relay_type(entry, activation) == Platform.LIGHT
+        if keep_light_entity(entry, activation)
     )
 
 

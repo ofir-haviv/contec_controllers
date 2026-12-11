@@ -33,7 +33,7 @@ from .const import (
     DOMAIN,
 )
 from .contec_tracer import ContecTracer
-from .entity import channel_id, relay_type
+from .entity import channel_id, keep_light_entity
 
 _LOGGER = logging.getLogger("ContecControllers")
 
@@ -84,7 +84,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> ContecOptionsFlow:
-        """Open the per-channel relay settings for a configured network."""
+        """Open the light migration settings for a configured network."""
         return ContecOptionsFlow()
 
     async def async_step_user(
@@ -117,7 +117,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class ContecOptionsFlow(OptionsFlowWithReload):
-    """Choose which relay channels are lighting fixtures."""
+    """Choose which relay channels keep their light entities."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -155,7 +155,7 @@ class ContecOptionsFlow(OptionsFlowWithReload):
         selected_lights = [
             channel
             for channel, activation in channels.items()
-            if relay_type(entry, activation) == Platform.LIGHT
+            if keep_light_entity(entry, activation)
         ]
         schema = vol.Schema(
             {
