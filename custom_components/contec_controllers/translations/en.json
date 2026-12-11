@@ -17,5 +17,20 @@
                 }
             }
         }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "title": "Relay types",
+                "description": "Select every relay wired to a light fixture. All other listed relays become switches. Each label shows the controller unit and channel. Changing the type changes the entity ID, so update any automations, scenes, and dashboards that reference it.",
+                "data": {
+                    "light_channels": "Light relays"
+                }
+            }
+        },
+        "abort": {
+            "not_loaded": "The integration must be loaded before you can configure its relays.",
+            "no_relays": "No configurable relays were discovered."
+        }
     }
-} 
+}

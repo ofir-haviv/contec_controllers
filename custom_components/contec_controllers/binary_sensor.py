@@ -1,19 +1,13 @@
 """Contec Pusher."""
 
-import logging
-from typing import List
-
 from ContecControllers.ContecPusherActivation import ContecPusherActivation
-from ContecControllers.ControllerManager import ControllerManager
-
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
-
-_LOGGER = logging.getLogger(__name__)
+from .entity import ContecEntity, channel_id
 
 
 async def async_setup_entry(
@@ -22,24 +16,22 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the Contec Pushers."""
-    controller_manager: ControllerManager = hass.data[DOMAIN][config_entry.entry_id]
-    all_pushers: List[ContecPusher] = [
-        ContecPusher(pusher) for pusher in controller_manager.PusherActivations
-    ]
-    async_add_entities(all_pushers)
+    controller_manager = hass.data[DOMAIN][config_entry.entry_id]
+    async_add_entities(
+        ContecPusher(config_entry, pusher)
+        for pusher in controller_manager.PusherActivations
+    )
 
 
-class ContecPusher(BinarySensorEntity):
+class ContecPusher(ContecEntity, BinarySensorEntity):
     """Representation of a Contec Pusher."""
 
-    _pusher_activation: ContecPusherActivation
-
-    def __init__(self, pusherActivation: ContecPusherActivation) -> None:
+    def __init__(self, entry: ConfigEntry, activation: ContecPusherActivation) -> None:
         """Initialize an ContecPusher."""
-        self._pusher_activation = pusherActivation
-        self._attr_unique_id = f"{pusherActivation.ControllerUnit.UnitId}-{pusherActivation.StartActivationNumber}"
-        self._attr_name = f"Contec Pusher {self._attr_unique_id}"
-        self._attr_should_poll = False
+        channel = channel_id(activation)
+        super().__init__(entry, activation, channel)
+        self._pusher_activation = activation
+        self._attr_name = f"Contec Pusher {channel}"
 
     @property
     def is_on(self) -> bool:
@@ -53,4 +45,6 @@ class ContecPusher(BinarySensorEntity):
         def _async_state_updated(isPushed: bool) -> None:
             self.async_write_ha_state()
 
-        self._pusher_activation.SetStateChangedCallback(_async_state_updated)
+        self.async_on_remove(
+            self._pusher_activation.SetStateChangedCallback(_async_state_updated)
+        )

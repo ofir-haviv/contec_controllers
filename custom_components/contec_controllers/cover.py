@@ -1,24 +1,18 @@
 """Contec cover entity."""
 
-import logging
-from typing import List
-
 from ContecControllers.ContecBlindActivation import BlindState, ContecBlindActivation
-from ContecControllers.ControllerManager import ControllerManager
-
 from homeassistant.components.cover import (
-    CoverDeviceClass,
-    CoverEntityFeature,
     ATTR_POSITION,
+    CoverDeviceClass,
     CoverEntity,
+    CoverEntityFeature,
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
-
-_LOGGER = logging.getLogger(__name__)
+from .entity import ContecEntity, channel_id
 
 
 async def async_setup_entry(
@@ -27,27 +21,29 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the Contec cover."""
-    controller_manager: ControllerManager = hass.data[DOMAIN][config_entry.entry_id]
-    all_covers: List[ContecCover] = [
-        ContecCover(blind) for blind in controller_manager.BlindActivations
-    ]
-    async_add_entities(all_covers)
+    controller_manager = hass.data[DOMAIN][config_entry.entry_id]
+    async_add_entities(
+        ContecCover(config_entry, blind)
+        for blind in controller_manager.BlindActivations
+    )
 
 
-class ContecCover(CoverEntity):
+class ContecCover(ContecEntity, CoverEntity):
     """Representation of an Contec cover."""
 
-    _blind_activation: ContecBlindActivation
-
-    def __init__(self, blind_activation: ContecBlindActivation) -> None:
+    def __init__(
+        self, entry: ConfigEntry, blind_activation: ContecBlindActivation
+    ) -> None:
         """Initialize an ContecCover."""
+        channel = channel_id(blind_activation)
+        super().__init__(entry, blind_activation, channel)
         self._blind_activation = blind_activation
-        self._attr_unique_id = f"{blind_activation.ControllerUnit.UnitId}-{blind_activation.StartActivationNumber}"
-        self._attr_name = f"Contec Cover {self._attr_unique_id}"
-        self._attr_should_poll = False
+        self._attr_name = f"Contec Cover {channel}"
         self._attr_device_class = CoverDeviceClass.SHUTTER
         self._attr_supported_features = (
-            CoverEntityFeature.OPEN | CoverEntityFeature.CLOSE | CoverEntityFeature.SET_POSITION
+            CoverEntityFeature.OPEN
+            | CoverEntityFeature.CLOSE
+            | CoverEntityFeature.SET_POSITION
         )
 
     @property
@@ -79,14 +75,16 @@ class ContecCover(CoverEntity):
         ) -> None:
             self.async_write_ha_state()
 
-        self._blind_activation.SetStateChangedCallback(_async_state_updated)
+        self.async_on_remove(
+            self._blind_activation.SetStateChangedCallback(_async_state_updated)
+        )
 
     async def async_open_cover(self, **kwargs) -> None:
         """Open the cover."""
         await self._blind_activation.SetBlindsState(100)
 
     async def async_close_cover(self, **kwargs) -> None:
-        """Open the cover."""
+        """Close the cover."""
         await self._blind_activation.SetBlindsState(0)
 
     async def async_set_cover_position(self, **kwargs) -> None:

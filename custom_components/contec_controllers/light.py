@@ -1,84 +1,36 @@
-"""Contec light entity."""
-
-import logging
-from typing import List
+"""Contec relay outputs configured as on/off lights."""
 
 from ContecControllers.ContecOnOffActivation import ContecOnOffActivation
-from ContecControllers.ControllerManager import ControllerManager
-
-from homeassistant.components.light import LightEntity
-from homeassistant.components.light import ColorMode
+from homeassistant.components.light import ColorMode, LightEntity
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
-
-_LOGGER = logging.getLogger(__name__)
+from .entity import channel_id, relay_type
+from .relay import ContecRelayEntity
 
 
 async def async_setup_entry(
-    hass: HomeAssistant,
-    config_entry: ConfigEntry,
-    async_add_entities: AddEntitiesCallback,
-):
-    """Set up the Contec Lights."""
-    controllerManager: ControllerManager = hass.data[DOMAIN][config_entry.entry_id]
-    allLights: List[ContecLight] = [
-        ContecLight(onOff) for onOff in controllerManager.OnOffActivations
-    ]
-    async_add_entities(allLights)
+    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
+    """Add the relays assigned to the light domain."""
+    controller_manager = hass.data[DOMAIN][entry.entry_id]
+    async_add_entities(
+        ContecLight(entry, activation)
+        for activation in controller_manager.OnOffActivations
+        if relay_type(entry, activation) == Platform.LIGHT
+    )
 
 
-class ContecLight(LightEntity):
-    """Representation of a Contec light."""
+class ContecLight(ContecRelayEntity, LightEntity):
+    """A light fixture with an on/off relay."""
 
-    _name: str
-    _onOffActivation: ContecOnOffActivation
+    _attr_color_mode = ColorMode.ONOFF
 
-    def __init__(self, onOffActivation: ContecOnOffActivation):
-        """Initialize an ContecLight."""
-        self._onOffActivation = onOffActivation
-        self._attr_unique_id = f"light_{onOffActivation.ControllerUnit.UnitId}-{onOffActivation.StartActivationNumber}"
-        self._name = f"Contec Light {self._attr_unique_id}"
-
-    @property
-    def name(self) -> str:
-        """Return the display name of this light."""
-        return self._name
-
-    @property
-    def should_poll(self) -> bool:
-        """We are evet base."""
-        return False
-
-    @property
-    def is_on(self) -> bool:
-        """Return true if light is on."""
-        return self._onOffActivation.IsOn
-    
-    @property
-    def color_mode(self) -> ColorMode | None:
-        """Return true if light is on."""
-        return ColorMode.ONOFF
-    
-    @property
-    def supported_color_modes(self) -> set[ColorMode] | None:
-        """Return true if light is on."""
-        return [ ColorMode.ONOFF ]
-
-    async def async_added_to_hass(self):
-        """Subscribe to changes in on/off activation."""
-
-        def StateUpdated(isOn: bool):
-            self.async_write_ha_state()
-
-        self._onOffActivation.SetStateChangedCallback(StateUpdated)
-
-    async def async_turn_on(self, **kwargs) -> None:
-        """Instruct the light to turn on."""
-        await self._onOffActivation.SetActivationState(True)
-
-    async def async_turn_off(self, **kwargs):
-        """Instruct the light to turn off."""
-        await self._onOffActivation.SetActivationState(False)
+    def __init__(self, entry: ConfigEntry, activation: ContecOnOffActivation) -> None:
+        legacy_unique_id = f"light_{channel_id(activation)}"
+        super().__init__(entry, activation, legacy_unique_id)
+        self._attr_name = f"Contec Light {legacy_unique_id}"
+        self._attr_supported_color_modes = {ColorMode.ONOFF}
